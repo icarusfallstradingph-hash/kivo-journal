@@ -1,0 +1,6 @@
+.vercel
+.DS_Store
+.env*
+node_modules
+index-backup*
+share-backup*
