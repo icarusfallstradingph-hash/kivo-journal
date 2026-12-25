@@ -366,7 +366,7 @@ var _p=R.useState(Number(rules.consistency)||50),pct=_p[0],setPct=_p[1];
 var _m=R.useState("journal"),mode=_m[0],setMode=_m[1];
 var _t=R.useState(""),txt=_t[0],setTxt=_t[1];
 var _g=R.useState(""),tgt=_g[0],setTgt=_g[1];var _pr=R.useState("all"),per=_pr[0],setPer=_pr[1];
-R.useEffect(function(){setPct(Number(rules.consistency)||50)},[i&&i.id]);
+R.useEffect(function(){setPct(Number(rules.consistency)||50)},[i&&i.id,rules.consistency]);
 var target=tgt!==""?Number(tgt)||0:(function(){try{return Zt(rules.profitTarget,rules,size)}catch(e){return 0}})();
 var days=[];
 var MN=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"],mLabel=function(m){return MN[Number(m.slice(5,7))-1]+" "+m.slice(0,4)},dLabel=function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)?MN[Number(k.slice(5,7))-1]+" "+Number(k.slice(8,10))+", "+k.slice(0,4):k};
@@ -396,13 +396,13 @@ h("div",{className:"kvo-top"},h("div",null,h("h3",null,"Trading objectives"),h("
 h("div",{className:"kvo-set"},
 /*kvFundOnly*/i.phase!=="Funded"?null:h("label",null,"Funded since",h("input",{type:"date",value:funded,max:ymd(today),onChange:function(e){setAcc({fundedAt:e.target.value})}})),
 i.phase!=="Funded"?null:h("label",null,"First payout after",h("span",null,h("input",{type:"number",min:0,value:wait,onChange:function(e){setAcc({payoutWait:e.target.value})}}),"days")),
-h("label",null,"Inactivity limit",h("span",null,h("input",{type:"number",min:1,value:inactLim,onChange:function(e){setAcc({inactivityDays:e.target.value})}}),"days")))),
+h("label",null,"Consistency rule",h("span",null,h("button",{type:"button",className:"kvConsTog","aria-pressed":Number(rules.consistency)>0,onClick:function(){var on=Number(rules.consistency)>0;setAcc({rules:Object.assign({},rules,on?{consistency:0,consistencyLast:rules.consistency}:{consistency:Number(rules.consistencyLast)||50})})},style:{height:34,padding:"0 12px",borderRadius:10,border:"1px solid "+(Number(rules.consistency)>0?"rgba(52,211,153,.45)":"rgba(255,255,255,.12)"),background:Number(rules.consistency)>0?"rgba(52,211,153,.12)":"rgba(0,0,0,.3)",color:Number(rules.consistency)>0?"#6ee7b7":"#a1a1aa",font:"inherit",fontSize:13,cursor:"pointer"}},Number(rules.consistency)>0?"On":"Off"),Number(rules.consistency)>0?h("input",{type:"number",min:1,max:99,value:rules.consistency,"aria-label":"Consistency limit in percent",onChange:function(e){var v=e.target.value;setAcc({rules:Object.assign({},rules,{consistency:v===""?"":Math.min(99,Math.max(1,Number(v)||0))||""})})}}):null,Number(rules.consistency)>0?"%":null)),h("label",null,"Inactivity limit",h("span",null,h("input",{type:"number",min:1,value:inactLim,onChange:function(e){setAcc({inactivityDays:e.target.value})}}),"days")))),
 h("div",{className:"kvo-grid"},
 ocard("Inactivity",idle+" / "+inactLim,lastT?"Last trade "+lastT+". Trade within "+inactLim+" days.":"No trades yet",idle<inactLim*0.75?"On track":idle<inactLim?"Trade soon":"Breached",idle<inactLim*0.75?"ok":idle<inactLim?"warn":"bad",h("div",{className:"kvo-bar"},h("i",{style:{width:pctUsed(idle,inactLim)*100+"%"}}))),
 ocard("Max daily loss",dlUsd?f(dlLeft)+" left":"No limit set",dlUsd?"Level: "+f(dlLevel)+(rules.unit==="%"?" ("+dlRaw+"%)":""):"Add it in Accounts & rules",dlUsd?(dlLeft>dlUsd*0.4?"Safe":dlLeft>0?"Careful":"Breached"):null,dlLeft>dlUsd*0.4?"ok":dlLeft>0?"warn":"bad",dlUsd?h("div",{className:"kvo-bar"},h("i",{className:"red",style:{width:pctUsed(dlUsd-dlLeft,dlUsd)*100+"%"}})):null),
 ocard("Max loss",f(mlLeft)+" left","Level: "+f(mlLevel)+(rules.unit==="%"&&rules.maxDrawdown?" ("+rules.maxDrawdown+"%)":""),mlLeft>0?"Safe":"Breached",mlLeft>0?"ok":"bad"),
 i.phase!=="Funded"?null:ocard("Payout",f(share80),split+"/"+(100-split)+" split on "+f(Math.max(0,profit))+" profit",funded?(payLeft>0?"In "+payLeft+(payLeft===1?" day":" days"):"Eligible"):"Set funded date",funded?(payLeft>0?"info":"ok"):"warn",h("p",{className:"kvo-note"},funded?"Funded "+since+(since===1?" day":" days")+" ago · payouts open "+wait+" days after activation.":"Pick the date your funded account was activated above.")),
-ocard("Consistency rule",pos>0?(share*100).toFixed(2)+"%":"–","Max "+Math.round(p*100)+"% profit in one day · "+perLabel,pos<=0?"No profit yet":ok?"Within range":"Over limit",pos<=0?"info":ok?"ok":"bad"),
+!(Number(rules.consistency)>0)?null:ocard("Consistency rule",pos>0?(share*100).toFixed(2)+"%":"–","Max "+Math.round(p*100)+"% profit in one day · "+perLabel,pos<=0?"No profit yet":ok?"Within range":"Over limit",pos<=0?"info":ok?"ok":"bad"),
 ocard("Profit goal",(profit>=0?"+":"")+f(profit),"Goal: "+f(target),target>0&&profit>=target?"Reached":"In progress",target>0&&profit>=target?"ok":"info",h("div",{className:"kvo-bar"},h("i",{className:"green",style:{width:pctUsed(profit,target)*100+"%"}}))))):null;
 var maxAbs=days.reduce(function(a,d){return Math.max(a,Math.abs(d.v))},1),capLine=Math.max(dayCap,0);
 return h("div",{className:"kvc"},objectives,

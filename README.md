@@ -39,6 +39,7 @@ Live app: https://prop-journal-silk.vercel.app · Website: https://0xjournal-web
 | `app_fix1.py` | Passed status worked out from trades |
 | `app_sync.py` | MT5 auto sync card, setup window and background pull |
 | `app_fix2.py` | Funded-only controls (funded date, payout wait, payout card) hidden on evaluation accounts |
+| `app_cons2.py` | Per-account consistency rule switch (On/Off and %) on Objectives |
 
 Useful names inside the bundle: `Er.default` is React, `Bt()` returns the app context (`state`, `set`, `cloud`, `openTrade`, `openImport` and more), and `Ot(trade, account)` works out a trade's gross, fees, net and R. The nav list is the array that holds `{id:"insights",…}`. Pages render where the bundle has `l==="insights"&&…`.
 
