@@ -1,47 +1,97 @@
-# Prop Journal: cloud version (sign-in + sync + AI)
+# Kivo journal
 
-What's in this folder:
+Kivo is a trading journal for prop firm traders. Each evaluation and funded account gets its own journal, rules, calendar and analytics.
 
-| File | What it does |
+Live app: https://prop-journal-silk.vercel.app · Website: https://0xjournal-website.vercel.app
+
+## What's in this repo
+
+| Path | What it is |
 |---|---|
-| `index.html` | The whole app |
-| `api/config.js` | Tells the app which Supabase project to use |
-| `api/ai.js` | Runs AI scan and AI coach with your Anthropic key (kept on the server) |
-| `supabase.sql` | Creates the table that stores each user's journal |
-| `vercel.json` | Gives the AI function up to 60 seconds |
+| `index.html` | The whole app, built. This is the file Vercel serves. **Don't edit it by hand.** |
+| `share.html` | The public trader profile page (`/share.html?u=...`). Plain HTML and JS, edit it directly. |
+| `build/base.html` | The original app bundle that every patch starts from |
+| `build/patches/*.py` | One file per feature. Each one edits the bundle by find-and-replace. |
+| `build/order.txt` | The order the patches run in |
+| `build/build.py` | Rebuilds `index.html` from the base and the patches |
+| `api/` | Vercel serverless functions: config, AI scan and coach, rules reader, news calendar |
+| `KivoSync.mq5` | MetaTrader 5 connector for auto sync. It only reads closed trades. |
+| `supabase.sql` | The original `journals` table |
 
-## 1. Supabase (sign-in and storage), about 5 minutes
-1. Go to supabase.com, sign up, and click **New project**. Pick a name, a database password and the region closest to you (Singapore).
-2. When it's ready, open **SQL Editor → New query**, paste everything from `supabase.sql`, and click **Run**.
-3. Open **Project Settings → API** (or **Data API**) and copy:
-   - **Project URL**, for example `https://abcd1234.supabase.co`
-   - **anon public** key
-4. Open **Authentication → URL Configuration** and set **Site URL** to your Vercel address once you have it (step 2), for example `https://prop-journal.vercel.app`. Add the same address under **Redirect URLs**.
-5. Optional, for testing alone: after you create your own account, go to **Authentication → Providers → Email** (or Sign In / Up settings) and turn off new sign-ups so nobody else can register.
+## How the app is put together
 
-## 2. Vercel (hosting)
-1. Create a new GitHub repository and upload every file in this folder (keep the `api` folder).
-2. On vercel.com: **Add New → Project**, import the repository. Framework Preset: **Other**. Leave Build Command and Output Directory empty.
-3. Before deploying, open **Environment Variables** and add:
+`index.html` is a minified React bundle, too large to edit by hand. Every feature added since then lives in its own patch script in `build/patches/`. A patch finds an exact piece of the bundle and replaces it, adding components, nav items or fixes. Every patch stops with an error if its anchor text isn't found exactly once, so a broken change fails loudly instead of quietly.
 
-| Name | Value |
+| Patch | Adds |
 |---|---|
-| `SUPABASE_URL` | your Project URL |
-| `SUPABASE_ANON_KEY` | your anon public key |
-| `ANTHROPIC_API_KEY` | optional: your key from console.anthropic.com, for AI scan and AI coach |
-| `AI_ALLOWED_EMAILS` | optional: your email, so only you can use the AI |
-| `AI_MODEL` | optional: defaults to `claude-sonnet-5-5` |
+| `app_cons.py` | Consistency calculator |
+| `app_more.py` | Funded activation dates, payout day, grouped sidebar, funded-only P&L |
+| `app_share.py` | Public link sharing |
+| `app_payout.py` | 14-day first-payout wait on the dashboard |
+| `app_profile.py` | Profile page with avatar |
+| `app_news.py` | News "With notes" filter |
+| `app_coachicon.py` | Insights icon |
+| `app_ways.py` | "Add your trades" box (upload, screenshot, quick add) |
+| `app_more2.py` | Phase chains (Phase 1 → Phase 2 → Funded), calendar themes, social links |
+| `app_more3.py` | Account numbers, "count together" for linked phases |
+| `app_analytics.py` | Performance analytics page |
+| `app_certs.py` | Prop firm certificates on the profile |
+| `app_fix1.py` | Passed status worked out from trades |
+| `app_sync.py` | MT5 auto sync card, setup window and background pull |
 
-4. Click **Deploy**. If you change environment variables later, redeploy for them to take effect.
+Useful names inside the bundle: `Er.default` is React, `Bt()` returns the app context (`state`, `set`, `cloud`, `openTrade`, `openImport` and more), and `Ot(trade, account)` works out a trade's gross, fees, net and R. The nav list is the array that holds `{id:"insights",…}`. Pages render where the bundle has `l==="insights"&&…`.
 
-## 3. First sign-in
-1. Open your Vercel address and click **New here? Create an account**.
-2. Confirm the email Supabase sends you, then sign in.
-3. Your journal is empty in the cloud at first. To bring your current data over, open the journal where you have it (the Claude version), go to **Settings & data → Export JSON**, then on your new site **Settings & data → Import JSON**.
+## Working on it
 
-## How it behaves
-- Every change saves to the cloud about a second later. The sidebar (or Settings on mobile) shows "Synced", "Saving…" or "Not synced".
-- When you come back to a tab, it pulls in changes made on another device. If two devices edit at the same moment, the last save wins.
-- Without `ANTHROPIC_API_KEY`, everything works except AI scan and AI coach, which show a note instead.
-- AI calls are billed to your Anthropic account per use.
-- Screenshots are stored inside the journal data, so lots of large screenshots make saves slower. Moving them to Supabase Storage is a good next step before real users.
+You need Python 3 and Git. Node.js is only needed for the syntax check.
+
+```bash
+git clone https://github.com/icarusfallstradingph-hash/kivo-journal.git
+cd kivo-journal
+git checkout -b my-change          # one branch per change
+```
+
+**To change the app:**
+1. Add a new patch, for example `build/patches/app_darkmode.py`. Copy the shape of an existing one: read the file, `R(old, new)` for each exact replacement, write it back.
+2. Add its file name to the end of `build/order.txt`.
+3. Run `python3 build/build.py`, then open `index.html` in a browser and try it. "Explore with sample data" works without signing in.
+4. Optional check: pull the big script out of `index.html` and run `node --check` on it.
+
+To change something an existing patch already adds, edit that patch and rebuild. Don't edit `index.html` directly: the next rebuild would erase your change.
+
+**To change the public profile:** edit `share.html` directly.
+
+**Then:**
+```bash
+git add -A
+git commit -m "Add dark mode toggle"
+git push -u origin my-change
+```
+Open a pull request on GitHub. `main` is protected: every change needs a pull request and one approval before it merges.
+
+## Deploys
+
+- Every push to a pull request gets its own Vercel preview link. Use it to test before merging.
+- Merging into `main` deploys to the live app automatically.
+- Always commit the rebuilt `index.html` with your patch, because Vercel serves the file as it is in the repo. There is no build step on Vercel.
+
+## Environment variables (set in Vercel, never in the repo)
+
+| Name | Used for |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Sign-in and cloud save (the anon key is public; row-level security protects the data) |
+| `ANTHROPIC_API_KEY` | Optional. AI scan and AI coach. Without it, Vercel AI Gateway is used. |
+| `AI_ALLOWED_EMAILS`, `AI_MODEL` | Optional limits for the AI |
+
+Never commit passwords, a Supabase service-role key or any `.env` file. This repo is public.
+
+## Database (Supabase)
+
+| Table | Holds |
+|---|---|
+| `journals` | One JSON journal per user |
+| `public_shares` | Published trader profiles |
+| `sync_links` | One MT5 sync key per Kivo account |
+| `mt5_inbox` | Closed trades from MT5 waiting for the app to pull them in |
+
+MT5 trades arrive through the `kivo_sync_push(token, trades)` function, which only accepts a valid sync key. Change database structure only through Supabase migrations, and tell the repo owner first.
