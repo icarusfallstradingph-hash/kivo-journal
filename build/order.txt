@@ -15,4 +15,3 @@ app_sync.py
 app_fix2.py
 app_cons2.py
 app_live.py
-app_cards.py
