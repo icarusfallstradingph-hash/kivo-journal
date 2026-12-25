@@ -4,15 +4,16 @@
 //| It never opens, closes or changes a trade.                        |
 //+------------------------------------------------------------------+
 #property copyright "Kivo"
-#property version   "1.00"
+#property version   "1.10"
 #property description "Kivo Sync sends each closed trade to your Kivo journal account."
 #property description "It only reads your history. It never opens, closes or changes trades."
 
 input string SyncKey           = "";  // Sync key (copy it from Kivo > Add your trades > Auto sync)
 input int    HistoryDays       = 0;   // Also send trades closed in the last N days (0 = only new trades)
-input int    CheckEverySeconds = 30;  // How often to check for closed trades
+input int    CheckEverySeconds = 15;  // How often to check for closed trades
 
 const string KIVO_URL  = "https://vaxamufrewnsujgyrpwn.supabase.co/rest/v1/rpc/kivo_sync_push";
+const string KIVO_STATUS_URL = "https://vaxamufrewnsujgyrpwn.supabase.co/rest/v1/rpc/kivo_sync_status";
 const string KIVO_HOST = "https://vaxamufrewnsujgyrpwn.supabase.co";
 const string KIVO_KEY  = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZheGFtdWZyZXduc3VqZ3lycHduIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0MjE3NTUsImV4cCI6MjExMTk5Nzc1NX0._3epUNGAobb6cfPNd-zpCOvPWTcRa-1ppBPNYNGj_sw";
 
@@ -67,6 +68,7 @@ int OnInit()
    if(!Push("", true)) { Show(); }
    EventSetTimer(MathMax(10, CheckEverySeconds));
    Sync();
+   PushStatus();
    return(INIT_SUCCEEDED);
   }
 
@@ -76,7 +78,7 @@ void OnDeinit(const int reason)
    Comment("");
   }
 
-void OnTimer() { Sync(); }
+void OnTimer() { Sync(); PushStatus(); }
 
 // Sends a batch (a JSON list body without brackets). Returns true when Kivo accepted it.
 bool Push(string items, bool hello)
@@ -113,6 +115,61 @@ bool Push(string items, bool hello)
    gStatus = (hello ? "connected" : "synced") + " at " + TimeToString(TimeLocal(), TIME_MINUTES);
    Show();
    return(true);
+  }
+
+
+// Posts a JSON body to Kivo. Returns the reply text, or "" on failure.
+string Post(string url, string body)
+  {
+   char data[];
+   int n = StringToCharArray(body, data, 0, WHOLE_ARRAY, CP_UTF8);
+   if(n > 0) ArrayResize(data, n - 1);
+   char res[];
+   string resHeaders;
+   string headers = "Content-Type: application/json\r\napikey: " + KIVO_KEY + "\r\nAuthorization: Bearer " + KIVO_KEY + "\r\n";
+   ResetLastError();
+   int code = WebRequest("POST", url, headers, 15000, data, res, resHeaders);
+   if(code != 200) return("");
+   return(CharArrayToString(res, 0, WHOLE_ARRAY, CP_UTF8));
+  }
+
+// Sends balance, equity and open positions so Kivo can show live limits.
+void PushStatus()
+  {
+   string login = IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN));
+   double floating = 0;
+   string pos = "";
+   int total = PositionsTotal(), sent = 0;
+   for(int i = 0; i < total; i++)
+     {
+      ulong t = PositionGetTicket(i);
+      if(t == 0 || !PositionSelectByTicket(t)) continue;
+      double pr = PositionGetDouble(POSITION_PROFIT) + PositionGetDouble(POSITION_SWAP);
+      floating += pr;
+      if(sent >= 30) continue;
+      string sym = PositionGetString(POSITION_SYMBOL);
+      int dg = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+      if(dg <= 0) dg = 5;
+      pos += (sent > 0 ? "," : "") + "{\"symbol\":\"" + Esc(sym) + "\""
+           + ",\"side\":\"" + (PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY ? "buy" : "sell") + "\""
+           + ",\"volume\":" + Num(PositionGetDouble(POSITION_VOLUME), 2)
+           + ",\"open_price\":" + Num(PositionGetDouble(POSITION_PRICE_OPEN), dg)
+           + ",\"price\":" + Num(PositionGetDouble(POSITION_PRICE_CURRENT), dg)
+           + ",\"sl\":" + Num(PositionGetDouble(POSITION_SL), dg)
+           + ",\"tp\":" + Num(PositionGetDouble(POSITION_TP), dg)
+           + ",\"profit\":" + Num(pr, 2)
+           + ",\"open_time\":\"" + TimeToString((datetime)PositionGetInteger(POSITION_TIME), TIME_DATE | TIME_MINUTES) + "\"}";
+      sent++;
+     }
+   string st = "{\"login\":\"" + login + "\""
+             + ",\"currency\":\"" + Esc(AccountInfoString(ACCOUNT_CURRENCY)) + "\""
+             + ",\"balance\":" + Num(AccountInfoDouble(ACCOUNT_BALANCE), 2)
+             + ",\"equity\":" + Num(AccountInfoDouble(ACCOUNT_EQUITY), 2)
+             + ",\"floating\":" + Num(floating, 2)
+             + ",\"open_count\":" + IntegerToString(total)
+             + ",\"server_time\":\"" + TimeToString(NowServer(), TIME_DATE | TIME_SECONDS) + "\""
+             + ",\"positions\":[" + pos + "]}";
+   Post(KIVO_STATUS_URL, "{\"p_token\":\"" + Esc(gKey) + "\",\"p_status\":" + st + "}");
   }
 
 void Sync()
