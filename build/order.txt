@@ -16,3 +16,4 @@ app_fix2.py
 app_cons2.py
 app_live.py
 app_tags.py
+app_cover.py
