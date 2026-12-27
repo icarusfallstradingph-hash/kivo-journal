@@ -19,3 +19,4 @@ app_tags.py
 app_cover.py
 app_wfee.py
 app_fx.py
+app_cfdfirms.py
